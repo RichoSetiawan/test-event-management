@@ -15,6 +15,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
+import org.springframework.core.io.ByteArrayResource;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -101,13 +102,14 @@ public class EmailBlastService {
                 invitationRepository.save(invitation);
 
                 byte[] qrImage = qrService.generateQrImage(qrToken);
-                String qrDataUri = "data:image/png;base64," + java.util.Base64.getEncoder().encodeToString(qrImage);
+                String contentId = "qr-" + UUID.randomUUID();
 
                 MimeMessage mimeMessage = mailSender.createMimeMessage();
                 MimeMessageHelper helper = new MimeMessageHelper(mimeMessage, true, "UTF-8");
                 helper.setFrom(mailFrom);
                 helper.setTo(entry.getEmail());
                 helper.setSubject("Undangan Event: " + event.getTitle());
+                helper.addInline(contentId, new ByteArrayResource(qrImage), "image/png");
                 helper.setText(buildEmailHtml(
                     event.getTitle(),
                     event.getDescription(),
@@ -116,7 +118,7 @@ public class EmailBlastService {
                     entry.getName(),
                     syaoName,
                     syaoPhone,
-                    qrDataUri
+                    contentId
                 ), true);
 
                 mailSender.send(mimeMessage);
@@ -184,7 +186,7 @@ public class EmailBlastService {
 
     private String buildEmailHtml(String eventTitle, String eventDescription, String eventLocation,
                                    String eventDate, String recipientName, String syaoName,
-                                   String syaoPhone, String qrDataUri) {
+                                   String syaoPhone, String qrContentId) {
         return """
             <!DOCTYPE html>
             <html>
@@ -224,7 +226,7 @@ public class EmailBlastService {
                                         <table width="100%%" cellpadding="0" cellspacing="0">
                                             <tr>
                                                 <td align="center" style="padding:20px;">
-                                    <img src="%s" alt="QR Code Kehadiran" width="200" height="200"
+                                    <img src="cid:%s" alt="QR Code Kehadiran" width="200" height="200"
                                          style="border-radius:8px; border:2px solid #1a5276; padding:8px; background:#ffffff;" />
                                                 </td>
                                             </tr>
@@ -263,7 +265,7 @@ public class EmailBlastService {
                 eventDescription != null ? eventDescription : "-",
                 eventLocation != null ? eventLocation : "-",
                 eventDate,
-                qrDataUri,
+                qrContentId,
                 syaoName,
                 syaoPhone
         );
