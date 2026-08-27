@@ -34,6 +34,15 @@ public class Customer {
     @Column(nullable = false)
     private String role = "CUSTOMER";
 
+    @Column(name = "assigned_city")
+    private String assignedCity;
+
+    @Column(name = "ktp_image", columnDefinition = "bytea")
+    private byte[] ktpImage;
+
+    @Column(name = "phone_verified")
+    private Boolean phoneVerified = false;
+
     @Column(name = "created_at")
     private LocalDateTime createdAt;
 
@@ -69,6 +78,12 @@ public class Customer {
     public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
     public String getRole() { return role; }
     public void setRole(String role) { this.role = role; }
+    public String getAssignedCity() { return assignedCity; }
+    public void setAssignedCity(String assignedCity) { this.assignedCity = assignedCity; }
+    public byte[] getKtpImage() { return ktpImage; }
+    public void setKtpImage(byte[] ktpImage) { this.ktpImage = ktpImage; }
+    public Boolean getPhoneVerified() { return phoneVerified; }
+    public void setPhoneVerified(Boolean phoneVerified) { this.phoneVerified = phoneVerified; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }

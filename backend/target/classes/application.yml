@@ -32,9 +32,31 @@ spring:
     serialization:
       write-dates-as-timestamps: false
 
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: ${MAIL_USERNAME:marinkitagawaki889@gmail.com}
+    password: ${MAIL_PASSWORD:MabelTheBahamal}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
+
 server:
   port: 8080
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
 
 app:
   qr-secret: ${QR_SECRET:hajj_travel_secret_key_2024}
   frontend-url: ${FRONTEND_URL:http://localhost:3000,https://*.vercel.app}
+  jwt:
+    secret: ${JWT_SECRET:hajj_travel_jwt_secret_key_2024_super_secure_change_in_production}
+    expiration: 86400000

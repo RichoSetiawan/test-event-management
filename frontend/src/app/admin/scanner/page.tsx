@@ -1,11 +1,11 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import {
   ArrowLeft, Camera, CameraOff, CheckCircle, XCircle, RotateCcw,
   History, ChevronDown, Zap, AlertTriangle, User, Clock, Keyboard,
-  UserCheck, MapPin, Mail, List,
+  UserCheck, MapPin, Mail, List, Filter,
 } from "lucide-react";
 import { api } from "@/lib/api";
 
@@ -212,6 +212,10 @@ export default function QRScannerPage() {
   const successCount = scanHistory.filter((r) => r.success).length;
   const failCount = scanHistory.filter((r) => !r.success).length;
 
+  const filteredAttendance = selectedEventId
+    ? attendance.filter((a) => a.eventId === Number(selectedEventId))
+    : attendance;
+
   return (
     <main className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100">
       <div className="container mx-auto px-4 py-8 max-w-2xl">
@@ -417,33 +421,64 @@ export default function QRScannerPage() {
           <div className="bg-white rounded-2xl shadow-lg border border-emerald-100 p-5">
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-bold text-gray-800 flex items-center gap-2"><UserCheck className="w-4 h-4 text-emerald-600" /> Data Kehadiran</h3>
-              <button onClick={loadAttendance} className="text-xs text-blue-600 hover:underline">Refresh</button>
+              <div className="flex items-center gap-2">
+                {selectedEventId && (
+                  <span className="text-xs bg-emerald-100 text-emerald-700 px-2 py-1 rounded-full font-medium flex items-center gap-1">
+                    <Filter className="w-3 h-3" /> Filtered
+                  </span>
+                )}
+                <button onClick={loadAttendance} className="text-xs text-blue-600 hover:underline">Refresh</button>
+              </div>
             </div>
             {attendanceLoading ? (
               <div className="text-center py-8"><span className="animate-spin w-6 h-6 border-2 border-emerald-500 border-t-transparent rounded-full inline-block" /></div>
-            ) : attendance.length === 0 ? (
+            ) : filteredAttendance.length === 0 ? (
               <p className="text-gray-400 text-sm text-center py-6">Belum ada yang hadir</p>
             ) : (
               <>
-                <p className="text-xs text-gray-500 mb-3">Total hadir: <span className="font-bold text-emerald-700">{attendance.length}</span> orang</p>
-                <div className="space-y-2 max-h-96 overflow-y-auto">
-                  {attendance.map((a, idx) => (
-                    <div key={a.id} className="flex items-center gap-3 p-3 bg-emerald-50 rounded-xl border border-emerald-100">
-                      <div className="w-8 h-8 bg-emerald-200 rounded-full flex items-center justify-center text-emerald-700 font-bold text-sm flex-shrink-0">{idx + 1}</div>
-                      <div className="flex-1 min-w-0">
-                        <p className="text-sm font-bold text-gray-800">{a.customerName}</p>
-                        <div className="flex gap-3 text-xs text-gray-500 mt-0.5">
-                          {a.customerEmail && <span className="flex items-center gap-1"><Mail className="w-3 h-3" /> {a.customerEmail}</span>}
-                          {a.customerCity && <span className="flex items-center gap-1"><MapPin className="w-3 h-3" /> {a.customerCity}</span>}
-                        </div>
-                      </div>
-                      <div className="flex flex-col items-end flex-shrink-0">
-                        <span className="text-xs font-medium text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full">{a.status}</span>
-                        <span className="text-[10px] text-gray-400 mt-1">{new Date(a.scannedAt).toLocaleTimeString("id-ID")}</span>
-                        <span className="text-[10px] text-gray-400">{a.scanMethod === "QR_CAMERA" ? "📷" : "⌨"} {a.scanMethod?.replace("_", " ")}</span>
-                      </div>
-                    </div>
-                  ))}
+                <p className="text-xs text-gray-500 mb-3">Total hadir: <span className="font-bold text-emerald-700">{filteredAttendance.length}</span> orang</p>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="text-left text-gray-500 border-b">
+                        <th className="pb-2 font-medium">#</th>
+                        <th className="pb-2 font-medium">Nama</th>
+                        <th className="pb-2 font-medium hidden md:table-cell">Email</th>
+                        <th className="pb-2 font-medium hidden md:table-cell">Kota</th>
+                        <th className="pb-2 font-medium text-center">Status</th>
+                        <th className="pb-2 font-medium text-center hidden md:table-cell">Metode</th>
+                        <th className="pb-2 font-medium text-right">Waktu</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredAttendance.map((a, idx) => (
+                        <tr key={a.id} className="border-b last:border-0 hover:bg-gray-50">
+                          <td className="py-3 text-gray-400">{idx + 1}</td>
+                          <td className="py-3">
+                            <div className="flex items-center gap-2">
+                              <div className="w-7 h-7 bg-emerald-100 rounded-full flex items-center justify-center text-emerald-700 font-bold text-xs flex-shrink-0">
+                                {a.customerName?.[0]?.toUpperCase() || "?"}
+                              </div>
+                              <span className="font-medium text-gray-800">{a.customerName}</span>
+                            </div>
+                          </td>
+                          <td className="py-3 text-gray-500 text-xs hidden md:table-cell">{a.customerEmail}</td>
+                          <td className="py-3 text-gray-500 text-xs hidden md:table-cell">{a.customerCity}</td>
+                          <td className="py-3 text-center">
+                            <span className={`px-2 py-0.5 rounded-full text-xs font-bold ${a.status === "CONFIRMED" ? "bg-green-100 text-green-700" : "bg-yellow-100 text-yellow-700"}`}>
+                              {a.status}
+                            </span>
+                          </td>
+                          <td className="py-3 text-center text-xs text-gray-400 hidden md:table-cell">
+                            {a.scanMethod === "QR_CAMERA" ? "📷 Kamera" : "⌨ Token"}
+                          </td>
+                          <td className="py-3 text-right text-xs text-gray-400">
+                            {new Date(a.scannedAt).toLocaleTimeString("id-ID")}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
               </>
             )}

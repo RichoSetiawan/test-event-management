@@ -75,6 +75,11 @@ public class EventService {
     }
 
     @Transactional
+    public Event updateEventImage(Event event) {
+        return eventRepository.save(event);
+    }
+
+    @Transactional
     public Event updateEvent(Long id, EventRequest request, String adminRole) {
         if (!"ADMIN".equals(adminRole)) {
             throw new RuntimeException("Hanya admin yang bisa edit event");
@@ -114,37 +119,86 @@ public class EventService {
 
     @Transactional
     public int blastNotification(Long eventId, BlastRequest request, String adminRole) {
-        if (!"ADMIN".equals(adminRole)) {
-            throw new RuntimeException("Hanya admin yang bisa blast notifikasi");
+        if (!"ADMIN".equals(adminRole) && !"SYAO".equals(adminRole)) {
+            throw new RuntimeException("Hanya admin atau SYAO yang bisa blast notifikasi");
         }
         Event event = getEventById(eventId);
-        List<Customer> customers;
+        boolean repeatOnly = request.getTargetRepeatOrderOnly() != null && request.getTargetRepeatOrderOnly();
 
-        if (request.getTargetCity() != null && !request.getTargetCity().isEmpty()) {
-            boolean repeatOnly = request.getTargetRepeatOrderOnly() != null && request.getTargetRepeatOrderOnly();
-            customers = customerRepository.findByCityWithFilter(request.getTargetCity(), repeatOnly);
-        } else {
-            customers = customerRepository.findAll();
-        }
+        List<Customer> customers = resolveEligibleCustomers(event, request, repeatOnly);
+
+        String title = request.getTitle() != null && !request.getTitle().isEmpty()
+                ? request.getTitle() : "Undangan Event: " + event.getTitle();
+        String message = request.getMessage() != null && !request.getMessage().isEmpty()
+                ? request.getMessage() : "Anda diundang ke " + event.getTitle() + ". Terima undangan untuk mendapatkan QR code kehadiran.";
 
         int count = 0;
         for (Customer customer : customers) {
+            if (invitationRepository.findByEventIdAndCustomerId(eventId, customer.getId()).isPresent()) {
+                continue;
+            }
+
             Invitation invitation = new Invitation();
             invitation.setEvent(event);
             invitation.setCustomer(customer);
             invitation.setStatus("PENDING");
-            invitationRepository.save(invitation);
+            invitation = invitationRepository.save(invitation);
 
             Notification notification = new Notification();
             notification.setCustomerId(customer.getId());
-            notification.setTitle(request.getTitle() != null ? request.getTitle() : "Undangan Event: " + event.getTitle());
-            notification.setMessage(request.getMessage() != null ? request.getMessage() : "Anda diundang ke " + event.getTitle());
+            notification.setTitle(title);
+            notification.setMessage(message);
             notification.setType("INVITATION");
+            notification.setReferenceId(invitation.getId());
+            notification.setReferenceType("INVITATION");
             notificationRepository.save(notification);
             count++;
         }
 
         log.info("Blast notification sent to {} customers for event {}", count, event.getTitle());
         return count;
+    }
+
+    public long previewBlast(Long eventId, BlastRequest request, String adminRole) {
+        if (!"ADMIN".equals(adminRole) && !"SYAO".equals(adminRole)) {
+            throw new RuntimeException("Hanya admin atau SYAO yang bisa blast notifikasi");
+        }
+        Event event = getEventById(eventId);
+        boolean repeatOnly = request.getTargetRepeatOrderOnly() != null && request.getTargetRepeatOrderOnly();
+        return resolveEligibleCustomers(event, request, repeatOnly).stream()
+                .filter(c -> invitationRepository.findByEventIdAndCustomerId(eventId, c.getId()).isEmpty())
+                .count();
+    }
+
+    private List<Customer> resolveEligibleCustomers(Event event, BlastRequest request, boolean repeatOnly) {
+        List<String> cities = request.getCities();
+        boolean hasCities = cities != null && !cities.isEmpty();
+        String singleCity = request.getTargetCity();
+
+        List<Customer> customers = new java.util.ArrayList<>();
+        java.util.Set<Long> seen = new java.util.HashSet<>();
+
+        if (hasCities) {
+            for (String city : cities) {
+                if (city == null || city.isEmpty()) continue;
+                for (Customer c : customerRepository.findByCityWithFilter(city, repeatOnly)) {
+                    if (seen.add(c.getId())) customers.add(c);
+                }
+            }
+        } else if (singleCity != null && !singleCity.isEmpty()) {
+            for (Customer c : customerRepository.findByCityWithFilter(singleCity, repeatOnly)) {
+                if (seen.add(c.getId())) customers.add(c);
+            }
+        } else if (event.getTargetCity() != null && !event.getTargetCity().isEmpty()) {
+            for (Customer c : customerRepository.findByCityWithFilter(event.getTargetCity(), repeatOnly)) {
+                if (seen.add(c.getId())) customers.add(c);
+            }
+        } else {
+            for (Customer c : customerRepository.findAll()) {
+                if (repeatOnly && !Boolean.TRUE.equals(c.getIsRepeatOrder())) continue;
+                if (seen.add(c.getId())) customers.add(c);
+            }
+        }
+        return customers;
     }
 }

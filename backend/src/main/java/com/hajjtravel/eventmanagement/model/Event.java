@@ -31,6 +31,12 @@ public class Event {
     @Column(nullable = false)
     private String status = "ACTIVE";
 
+    @Column(name = "image", columnDefinition = "bytea")
+    private byte[] image;
+
+    @Column(name = "created_by")
+    private Long createdBy;
+
     @Column(name = "created_at")
     private LocalDateTime createdAt;
 
@@ -64,6 +70,10 @@ public class Event {
     public void setTargetRepeatOrderOnly(Boolean targetRepeatOrderOnly) { this.targetRepeatOrderOnly = targetRepeatOrderOnly; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+    public byte[] getImage() { return image; }
+    public void setImage(byte[] image) { this.image = image; }
+    public Long getCreatedBy() { return createdBy; }
+    public void setCreatedBy(Long createdBy) { this.createdBy = createdBy; }
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
     public LocalDateTime getUpdatedAt() { return updatedAt; }

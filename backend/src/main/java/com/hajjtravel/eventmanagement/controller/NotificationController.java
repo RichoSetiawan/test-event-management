@@ -38,4 +38,14 @@ public class NotificationController {
         return ResponseEntity.ok(ApiResponse.ok("Notification marked as read",
             notificationService.markAsRead(id)));
     }
+
+    @PostMapping("/{id}/accept")
+    public ResponseEntity<ApiResponse> acceptInvitation(@PathVariable Long id) {
+        try {
+            return ResponseEntity.ok(ApiResponse.ok("Undangan diterima",
+                notificationService.acceptInvitationNotification(id)));
+        } catch (RuntimeException e) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
+        }
+    }
 }

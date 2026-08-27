@@ -9,6 +9,8 @@ interface User {
   email: string;
   city: string;
   role: string;
+  token?: string;
+  assignedCity?: string;
 }
 
 interface AuthContextType {
@@ -17,6 +19,8 @@ interface AuthContextType {
   register: (data: any) => Promise<boolean>;
   logout: () => void;
   isAdmin: boolean;
+  isSuperAdmin: boolean;
+  isSyao: boolean;
 }
 
 const AuthContext = createContext<AuthContextType>({
@@ -25,6 +29,8 @@ const AuthContext = createContext<AuthContextType>({
   register: async () => false,
   logout: () => {},
   isAdmin: false,
+  isSuperAdmin: false,
+  isSyao: false,
 });
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -71,7 +77,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, login, register, logout, isAdmin: user?.role === "ADMIN" }}>
+    <AuthContext.Provider value={{
+      user,
+      login,
+      register,
+      logout,
+      isAdmin: user?.role === "ADMIN" || user?.role === "SUPER_ADMIN",
+      isSuperAdmin: user?.role === "SUPER_ADMIN",
+      isSyao: user?.role === "SYAO",
+    }}>
       {children}
     </AuthContext.Provider>
   );

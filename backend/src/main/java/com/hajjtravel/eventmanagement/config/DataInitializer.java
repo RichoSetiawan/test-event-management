@@ -78,6 +78,25 @@ public class DataInitializer implements CommandLineRunner {
             }
         }
 
+        String[] syaoUsernames = {"syao_jakarta", "syao_surabaya", "syao_bogor", "syao_depok"};
+        for (String uname : syaoUsernames) {
+            customerRepository.findByUsername(uname).ifPresent(c -> {
+                if (!passwordEncoder.matches("syao123", c.getPasswordHash())) {
+                    c.setPasswordHash(passwordEncoder.encode("syao123"));
+                    customerRepository.save(c);
+                    log.info("Reset password for SYAO: {}", uname);
+                }
+            });
+        }
+
+        customerRepository.findByUsername("superadmin").ifPresent(c -> {
+            if (!passwordEncoder.matches("superadmin123", c.getPasswordHash())) {
+                c.setPasswordHash(passwordEncoder.encode("superadmin123"));
+                customerRepository.save(c);
+                log.info("Reset password for superadmin");
+            }
+        });
+
         log.info("Data initialization completed. Total customers: {}", customerRepository.count());
     }
 }

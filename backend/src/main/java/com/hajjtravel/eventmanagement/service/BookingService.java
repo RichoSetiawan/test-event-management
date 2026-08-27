@@ -1,5 +1,6 @@
 package com.hajjtravel.eventmanagement.service;
 
+import com.hajjtravel.eventmanagement.dto.ApiResponse;
 import com.hajjtravel.eventmanagement.dto.BookingRequest;
 import com.hajjtravel.eventmanagement.dto.BookingResponseRequest;
 import com.hajjtravel.eventmanagement.dto.BookingStatusRequest;
@@ -171,5 +172,54 @@ public class BookingService {
             booking.setAdminFeeStatus(request.getAdminFeeStatus());
         }
         return bookingRepository.save(booking);
+    }
+
+    @Transactional
+    public Booking updateBooking(Long id, BookingRequest request) {
+        Booking booking = getBookingById(id);
+
+        if (request.getCustomerId() != null) {
+            Customer customer = customerRepository.findById(request.getCustomerId())
+                .orElseThrow(() -> new RuntimeException("Customer not found"));
+            booking.setCustomer(customer);
+        }
+        if (request.getEventId() != null) {
+            Event event = eventRepository.findById(request.getEventId())
+                .orElseThrow(() -> new RuntimeException("Event not found"));
+            booking.setEvent(event);
+        } else if (request.getEventId() == null && request.getNominalDp() != null) {
+            booking.setEvent(null);
+        }
+        if (request.getProductType() != null) {
+            booking.setProductType(request.getProductType());
+        }
+        if (request.getNominalDp() != null) {
+            booking.setNominalDp(request.getNominalDp());
+        }
+        if (request.getNotes() != null) {
+            booking.setNotes(request.getNotes());
+        }
+
+        log.info("Booking {} updated by admin", id);
+        return bookingRepository.save(booking);
+    }
+
+    public ApiResponse sendBookingWhatsApp(Long bookingId) {
+        Booking booking = getBookingById(bookingId);
+        Customer customer = booking.getCustomer();
+
+        if (customer.getPhone() == null || customer.getPhone().isBlank()) {
+            return ApiResponse.error("Customer tidak memiliki nomor HP");
+        }
+
+        Notification notification = new Notification();
+        notification.setCustomerId(customer.getId());
+        notification.setTitle("Booking Dikirim via WhatsApp");
+        notification.setMessage("Booking " + booking.getProductType() + " telah dikirim ke WhatsApp " + customer.getPhone());
+        notification.setType("BOOKING");
+        notificationRepository.save(notification);
+
+        log.info("Booking {} WA notification created for customer {}", bookingId, customer.getFullName());
+        return ApiResponse.ok("Notifikasi WA terkirim", null);
     }
 }
