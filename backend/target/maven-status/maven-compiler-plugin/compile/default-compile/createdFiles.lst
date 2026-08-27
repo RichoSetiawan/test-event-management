@@ -12,6 +12,7 @@ com\hajjtravel\eventmanagement\model\SyaoFeedback.class
 com\hajjtravel\eventmanagement\config\SecurityConfig.class
 com\hajjtravel\eventmanagement\dto\LoginRequest.class
 com\hajjtravel\eventmanagement\repository\SyaoFeedbackRepository.class
+com\hajjtravel\eventmanagement\config\ProductConfig.class
 com\hajjtravel\eventmanagement\controller\EventController.class
 com\hajjtravel\eventmanagement\service\SyaoService.class
 com\hajjtravel\eventmanagement\dto\AwardRequest.class

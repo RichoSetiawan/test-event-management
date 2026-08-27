@@ -23,8 +23,14 @@ public class Booking {
     @Column(name = "product_type", nullable = false)
     private String productType;
 
-    @Column(name = "nominal_dp", nullable = false)
+    @Column(name = "nominal_dp")
     private BigDecimal nominalDp;
+
+    @Column(name = "plafon_pembiayaan")
+    private BigDecimal plafonPembiayaan;
+
+    @Column(name = "tenor_pengajuan")
+    private Integer tenorPengajuan;
 
     @Column(name = "admin_fee_status")
     private String adminFeeStatus = "BELUM";
@@ -71,6 +77,10 @@ public class Booking {
     public void setProductType(String productType) { this.productType = productType; }
     public BigDecimal getNominalDp() { return nominalDp; }
     public void setNominalDp(BigDecimal nominalDp) { this.nominalDp = nominalDp; }
+    public BigDecimal getPlafonPembiayaan() { return plafonPembiayaan; }
+    public void setPlafonPembiayaan(BigDecimal plafonPembiayaan) { this.plafonPembiayaan = plafonPembiayaan; }
+    public Integer getTenorPengajuan() { return tenorPengajuan; }
+    public void setTenorPengajuan(Integer tenorPengajuan) { this.tenorPengajuan = tenorPengajuan; }
     public String getAdminFeeStatus() { return adminFeeStatus; }
     public void setAdminFeeStatus(String adminFeeStatus) { this.adminFeeStatus = adminFeeStatus; }
     public String getStatus() { return status; }

@@ -30,7 +30,9 @@ public class AuthController {
 
     @PostMapping("/login")
     public ResponseEntity<ApiResponse> login(@RequestBody LoginRequest request) {
-        Customer customer = customerRepository.findByUsername(request.getUsername()).orElse(null);
+        Customer customer = customerRepository.findByUsername(request.getUsername())
+            .or(() -> customerRepository.findByEmail(request.getUsername()))
+            .orElse(null);
         if (customer == null || !passwordEncoder.matches(request.getPassword(), customer.getPasswordHash())) {
             return ResponseEntity.badRequest().body(ApiResponse.error("Username atau password salah"));
         }

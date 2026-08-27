@@ -57,8 +57,15 @@ public class DataInitializer implements CommandLineRunner {
             }
         }
 
-        if (customerRepository.findByUsername("admin").isEmpty()) {
-            Customer admin = new Customer();
+        customerRepository.findByEmail("ahmad@gmail.com").ifPresent(c -> {
+            if (customerRepository.findByUsername("ahmad").isEmpty()) {
+                c.setUsername("ahmad");
+                customerRepository.save(c);
+                log.info("Set demo username ahmad for {}", c.getFullName());
+            }
+        });
+
+        if (customerRepository.findByUsername("admin").isEmpty()) {            Customer admin = new Customer();
             admin.setFullName("Administrator");
             admin.setEmail("admin@hajjtravel.com");
             admin.setPhone("080000000000");

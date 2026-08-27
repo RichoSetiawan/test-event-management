@@ -7,17 +7,11 @@ import { useRouter } from "next/navigation";
 import {
   ArrowLeft, Plus, Search, Filter, X, ArrowUpDown, ChevronDown,
   Edit3, Save, User, CreditCard, FileText, CheckCircle, Upload,
-  ImagePlus, ChevronRight, ChevronLeft, Eye,
+  ImagePlus, ChevronRight, ChevronLeft, Eye, MessageCircle,
 } from "lucide-react";
 import { api } from "@/lib/api";
 import CitySelect from "@/components/CitySelect";
-
-const PRODUCTS = [
-  { value: "UMROH", label: "Pembiayaan Umroh", dp: 5000000 },
-  { value: "HAJI_REGULER", label: "Haji Reguler", dp: 25000000 },
-  { value: "HAJI_KHUSUS", label: "Haji Khusus", dp: 50000000 },
-  { value: "KEBERANGKATAN_HAJI", label: "Keberangkatan Haji", dp: 30000000 },
-];
+import { PRODUCTS, getProduct, formatRupiah } from "@/lib/products";
 
 const SORT_OPTIONS = [
   { value: "newest", label: "Terbaru" },
@@ -432,6 +426,8 @@ function CreateBookingModal({ events, onClose, onCreated }: { events: any[]; onC
 
   const [productType, setProductType] = useState("UMROH");
   const [nominalDp, setNominalDp] = useState("5000000");
+  const [plafonPembiayaan, setPlafonPembiayaan] = useState("40000000");
+  const [tenorPengajuan, setTenorPengajuan] = useState("");
   const [adminFeeStatus, setAdminFeeStatus] = useState("BELUM");
   const [notes, setNotes] = useState("");
 
@@ -449,9 +445,11 @@ function CreateBookingModal({ events, onClose, onCreated }: { events: any[]; onC
   }, [searchQuery]);
 
   function handleProductChange(pt: string) {
-    const p = PRODUCTS.find((x) => x.value === pt);
+    const p = getProduct(pt);
     setProductType(pt);
-    setNominalDp(String(p?.dp || 0));
+    setNominalDp(p?.dpRequired ? "5000000" : "");
+    setPlafonPembiayaan(String(p?.maxPlafon || 40000000));
+    setTenorPengajuan("");
   }
 
   function selectCustomer(c: any) {
@@ -475,7 +473,9 @@ function CreateBookingModal({ events, onClose, onCreated }: { events: any[]; onC
           customerId: selectedCustomer.id,
           eventId: eventId,
           productType,
-          nominalDp: Number(nominalDp),
+          nominalDp: nominalDp ? Number(nominalDp) : 0,
+          plafonPembiayaan: plafonPembiayaan ? Number(plafonPembiayaan) : null,
+          tenorPengajuan: tenorPengajuan ? Number(tenorPengajuan) : null,
           adminFeeStatus,
           notes,
         });
@@ -489,7 +489,9 @@ function CreateBookingModal({ events, onClose, onCreated }: { events: any[]; onC
         fd.append("gender", newCustomer.gender);
         if (eventId) fd.append("eventId", String(eventId));
         fd.append("productType", productType);
-        fd.append("nominalDp", nominalDp);
+        fd.append("nominalDp", nominalDp || "0");
+        if (plafonPembiayaan) fd.append("plafonPembiayaan", plafonPembiayaan);
+        if (tenorPengajuan) fd.append("tenorPengajuan", tenorPengajuan);
         fd.append("adminFeeStatus", adminFeeStatus);
         fd.append("notes", notes);
         if (ktpFile) fd.append("ktpPhoto", ktpFile);
@@ -504,7 +506,7 @@ function CreateBookingModal({ events, onClose, onCreated }: { events: any[]; onC
   }
 
   const selectedEvent = events.find((e) => e.id === eventId);
-  const product = PRODUCTS.find((p) => p.value === productType);
+  const product = getProduct(productType);
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={onClose}>
@@ -677,7 +679,12 @@ function CreateBookingModal({ events, onClose, onCreated }: { events: any[]; onC
                     }`}
                   >
                     <p className="font-bold text-gray-800">{p.label}</p>
-                    <p className="text-sm text-gray-500 mt-1">DP: Rp {p.dp.toLocaleString("id-ID")}</p>
+                    <p className="text-sm text-gray-500 mt-1">
+                      {p.dpRequired
+                        ? `DP wajib · Plafon ${formatRupiah(p.maxPlafon)}`
+                        : `DP opsional · Plafon ${formatRupiah(p.maxPlafon)}`}
+                    </p>
+                    <p className="text-xs text-gray-400 mt-0.5">Tenor maksimal {p.maxTenor} tahun</p>
                   </button>
                 ))}
               </div>
@@ -688,16 +695,46 @@ function CreateBookingModal({ events, onClose, onCreated }: { events: any[]; onC
             <div className="space-y-4">
               <h4 className="font-bold text-gray-800">Detail Booking</h4>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Nominal DP</label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Nominal DP {product?.dpRequired ? "(wajib)" : "(opsional)"}
+                </label>
                 <div className="relative">
                   <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 text-sm">Rp</span>
                   <input
                     type="number"
                     value={nominalDp}
                     onChange={(e) => setNominalDp(e.target.value)}
+                    placeholder={product?.dpRequired ? "" : "0 (kosongkan jika tidak ada)"}
                     className="w-full border border-gray-200 rounded-xl pl-12 pr-4 py-3 focus:outline-none focus:ring-2 focus:ring-emerald-500"
                   />
                 </div>
+                <p className="text-xs text-gray-400 mt-1">Maksimal {formatRupiah(product?.maxPlafon)}</p>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Plafon Pembiayaan</label>
+                <div className="relative">
+                  <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 text-sm">Rp</span>
+                  <input
+                    type="number"
+                    value={plafonPembiayaan}
+                    onChange={(e) => setPlafonPembiayaan(e.target.value)}
+                    className="w-full border border-gray-200 rounded-xl pl-12 pr-4 py-3 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  />
+                </div>
+                <p className="text-xs text-gray-400 mt-1">Maksimal {formatRupiah(product?.maxPlafon)}</p>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Tenor Pengajuan (tahun)</label>
+                <input
+                  type="number"
+                  value={tenorPengajuan}
+                  onChange={(e) => setTenorPengajuan(e.target.value)}
+                  placeholder={`1 - ${product?.maxTenor} tahun`}
+                  min={1}
+                  max={product?.maxTenor}
+                  className="w-full border border-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+                <p className="text-xs text-gray-400 mt-1">Maksimal {product?.maxTenor} tahun</p>
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Admin Fee</label>
@@ -763,8 +800,18 @@ function CreateBookingModal({ events, onClose, onCreated }: { events: any[]; onC
                 </div>
                 <div className="flex justify-between text-sm">
                   <span className="text-gray-500">Nominal DP</span>
-                  <span className="font-bold text-gray-800">Rp {Number(nominalDp || 0).toLocaleString("id-ID")}</span>
+                  <span className="font-bold text-gray-800">{nominalDp ? formatRupiah(Number(nominalDp)) : "Rp 0"}</span>
                 </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-gray-500">Plafon Pembiayaan</span>
+                  <span className="font-bold text-gray-800">{formatRupiah(Number(plafonPembiayaan || 0))}</span>
+                </div>
+                {tenorPengajuan && (
+                  <div className="flex justify-between text-sm">
+                    <span className="text-gray-500">Tenor Pengajuan</span>
+                    <span className="font-bold text-gray-800">{tenorPengajuan} tahun</span>
+                  </div>
+                )}
                 <div className="flex justify-between text-sm">
                   <span className="text-gray-500">Admin Fee</span>
                   <span className={`font-medium ${adminFeeStatus === "SUDAH" ? "text-green-600" : "text-red-600"}`}>
@@ -825,6 +872,8 @@ function EditBookingModal({ booking, events, onClose, onUpdated }: { booking: an
     eventId: String(booking.event?.id || ""),
     productType: booking.productType || "UMROH",
     nominalDp: String(booking.nominalDp || 0),
+    plafonPembiayaan: String(booking.plafonPembiayaan || getProduct(booking.productType)?.maxPlafon || 40000000),
+    tenorPengajuan: booking.tenorPengajuan ? String(booking.tenorPengajuan) : "",
     adminFeeStatus: booking.adminFeeStatus || "BELUM",
     status: booking.status || "PENDING",
     notes: booking.notes || "",
@@ -832,8 +881,8 @@ function EditBookingModal({ booking, events, onClose, onUpdated }: { booking: an
   const [saving, setSaving] = useState(false);
 
   function handleProductChange(pt: string) {
-    const p = PRODUCTS.find((x) => x.value === pt);
-    setForm({ ...form, productType: pt, nominalDp: String(p?.dp || 0) });
+    const p = getProduct(pt);
+    setForm({ ...form, productType: pt, nominalDp: p?.dpRequired ? String(booking.nominalDp || 5000000) : "", plafonPembiayaan: String(p?.maxPlafon || 40000000), tenorPengajuan: "" });
   }
 
   async function handleSave(e: React.FormEvent) {
@@ -843,7 +892,9 @@ function EditBookingModal({ booking, events, onClose, onUpdated }: { booking: an
       await api.updateBooking(booking.id, {
         eventId: form.eventId ? Number(form.eventId) : null,
         productType: form.productType,
-        nominalDp: Number(form.nominalDp),
+        nominalDp: form.nominalDp ? Number(form.nominalDp) : 0,
+        plafonPembiayaan: form.plafonPembiayaan ? Number(form.plafonPembiayaan) : null,
+        tenorPengajuan: form.tenorPengajuan ? Number(form.tenorPengajuan) : null,
         adminFeeStatus: form.adminFeeStatus,
         status: form.status,
         notes: form.notes,
@@ -890,7 +941,9 @@ function EditBookingModal({ booking, events, onClose, onUpdated }: { booking: an
             </select>
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">Nominal DP</label>
+            <label className="block text-sm font-medium text-gray-700 mb-1">
+              Nominal DP {getProduct(form.productType)?.dpRequired ? "(wajib)" : "(opsional)"}
+            </label>
             <div className="relative">
               <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 text-sm">Rp</span>
               <input
@@ -901,7 +954,30 @@ function EditBookingModal({ booking, events, onClose, onUpdated }: { booking: an
               />
             </div>
           </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Plafon Pembiayaan</label>
+            <div className="relative">
+              <span className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 text-sm">Rp</span>
+              <input
+                type="number"
+                value={form.plafonPembiayaan}
+                onChange={(e) => setForm({ ...form, plafonPembiayaan: e.target.value })}
+                className="w-full border border-gray-200 rounded-xl pl-12 pr-4 py-3 focus:outline-none focus:ring-2 focus:ring-amber-500"
+              />
+            </div>
+          </div>
           <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">Tenor Pengajuan (tahun)</label>
+              <input
+                type="number"
+                value={form.tenorPengajuan}
+                onChange={(e) => setForm({ ...form, tenorPengajuan: e.target.value })}
+                min={1}
+                max={getProduct(form.productType)?.maxTenor}
+                className="w-full border border-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-amber-500"
+              />
+            </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Admin Fee</label>
               <select
@@ -913,18 +989,18 @@ function EditBookingModal({ booking, events, onClose, onUpdated }: { booking: an
                 <option value="SUDAH">Sudah</option>
               </select>
             </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
-              <select
-                value={form.status}
-                onChange={(e) => setForm({ ...form, status: e.target.value })}
-                className="w-full border border-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-amber-500"
-              >
-                {["PENDING", "SENT", "ACCEPTED", "HOLD", "CANCELLED"].map((s) => (
-                  <option key={s} value={s}>{s}</option>
-                ))}
-              </select>
-            </div>
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
+            <select
+              value={form.status}
+              onChange={(e) => setForm({ ...form, status: e.target.value })}
+              className="w-full border border-gray-200 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-amber-500"
+            >
+              {["PENDING", "SENT", "ACCEPTED", "HOLD", "CANCELLED"].map((s) => (
+                <option key={s} value={s}>{s}</option>
+              ))}
+            </select>
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-1">Catatan</label>
@@ -959,7 +1035,27 @@ function EditBookingModal({ booking, events, onClose, onUpdated }: { booking: an
 }
 
 function BookingDetailModal({ booking, onClose, onUpdateStatus }: { booking: any; onClose: () => void; onUpdateStatus: (id: number, status: string) => void }) {
-  const product = PRODUCTS.find((p) => p.value === booking.productType);
+  const product = getProduct(booking.productType);
+  const [waSending, setWaSending] = useState(false);
+  const [waLink, setWaLink] = useState<string | null>(null);
+
+  async function handleSendWA() {
+    setWaSending(true);
+    try {
+      const res = await api.sendBookingWA(booking.id);
+      const link = res.data?.waLink;
+      if (link) {
+        window.open(link, "_blank");
+        setWaLink(link);
+      } else {
+        alert("Customer tidak memiliki nomor HP");
+      }
+    } catch (e) {
+      alert("Gagal membuat link WhatsApp");
+    } finally {
+      setWaSending(false);
+    }
+  }
 
   return (
     <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={onClose}>
@@ -1005,7 +1101,11 @@ function BookingDetailModal({ booking, onClose, onUpdateStatus }: { booking: any
             </h4>
             <div className="space-y-1 text-sm">
               <p><span className="text-gray-500">Produk:</span> <span className="font-medium text-emerald-700">{product?.label || booking.productType}</span></p>
-              <p><span className="text-gray-500">DP:</span> <span className="font-bold">Rp {Number(booking.nominalDp || 0).toLocaleString("id-ID")}</span></p>
+              <p><span className="text-gray-500">DP:</span> <span className="font-bold">{formatRupiah(Number(booking.nominalDp || 0))}</span></p>
+              <p><span className="text-gray-500">Plafon:</span> <span className="font-medium">{formatRupiah(Number(booking.plafonPembiayaan || product?.maxPlafon || 0))}</span></p>
+              {booking.tenorPengajuan != null && (
+                <p><span className="text-gray-500">Tenor Pengajuan:</span> <span className="font-medium">{booking.tenorPengajuan} tahun</span></p>
+              )}
               <p><span className="text-gray-500">Admin Fee:</span>
                 <span className={`ml-1 font-medium ${booking.adminFeeStatus === "SUDAH" ? "text-green-600" : "text-red-600"}`}>
                   {booking.adminFeeStatus || "BELUM"}
@@ -1042,6 +1142,18 @@ function BookingDetailModal({ booking, onClose, onUpdateStatus }: { booking: any
           </div>
 
           <div className="flex gap-3 pt-2">
+            {booking.customer?.phone && (
+              <button
+                onClick={handleSendWA}
+                disabled={waSending}
+                className="flex-1 bg-green-600 text-white px-4 py-3 rounded-xl hover:bg-green-700 font-medium transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
+              >
+                {waSending
+                  ? <span className="animate-spin w-4 h-4 border-2 border-white border-t-transparent rounded-full" />
+                  : <MessageCircle className="w-4 h-4" />}
+                {waSending ? "Membuat..." : "Buka WhatsApp"}
+              </button>
+            )}
             <button onClick={onClose} className="flex-1 bg-gray-100 text-gray-700 px-4 py-3 rounded-xl hover:bg-gray-200 font-medium transition-colors">
               Tutup
             </button>

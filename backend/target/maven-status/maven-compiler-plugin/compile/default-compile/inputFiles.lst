@@ -2,6 +2,7 @@ C:\Users\74526\Downloads\event\backend\src\main\java\com\hajjtravel\eventmanagem
 C:\Users\74526\Downloads\event\backend\src\main\java\com\hajjtravel\eventmanagement\config\DataInitializer.java
 C:\Users\74526\Downloads\event\backend\src\main\java\com\hajjtravel\eventmanagement\config\JwtAuthenticationFilter.java
 C:\Users\74526\Downloads\event\backend\src\main\java\com\hajjtravel\eventmanagement\config\JwtTokenProvider.java
+C:\Users\74526\Downloads\event\backend\src\main\java\com\hajjtravel\eventmanagement\config\ProductConfig.java
 C:\Users\74526\Downloads\event\backend\src\main\java\com\hajjtravel\eventmanagement\config\RedisConfig.java
 C:\Users\74526\Downloads\event\backend\src\main\java\com\hajjtravel\eventmanagement\config\SecurityConfig.java
 C:\Users\74526\Downloads\event\backend\src\main\java\com\hajjtravel\eventmanagement\controller\AnalyticsController.java

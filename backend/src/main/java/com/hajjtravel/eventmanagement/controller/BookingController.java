@@ -59,6 +59,8 @@ public class BookingController {
             @RequestParam(value = "eventId", required = false) Long eventId,
             @RequestParam("productType") String productType,
             @RequestParam("nominalDp") java.math.BigDecimal nominalDp,
+            @RequestParam(value = "plafonPembiayaan", required = false) java.math.BigDecimal plafonPembiayaan,
+            @RequestParam(value = "tenorPengajuan", required = false) Integer tenorPengajuan,
             @RequestParam(value = "notes", required = false) String notes,
             @RequestParam(defaultValue = "ADMIN") String role) {
         try {
@@ -70,6 +72,8 @@ public class BookingController {
             bookingRequest.setEventId(eventId);
             bookingRequest.setProductType(productType);
             bookingRequest.setNominalDp(nominalDp);
+            bookingRequest.setPlafonPembiayaan(plafonPembiayaan);
+            bookingRequest.setTenorPengajuan(tenorPengajuan);
             bookingRequest.setNotes(notes);
 
             return ResponseEntity.ok(ApiResponse.ok("Booking created with new customer",

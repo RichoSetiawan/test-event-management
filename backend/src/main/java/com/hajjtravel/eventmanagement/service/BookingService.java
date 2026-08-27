@@ -1,5 +1,6 @@
 package com.hajjtravel.eventmanagement.service;
 
+import com.hajjtravel.eventmanagement.config.ProductConfig;
 import com.hajjtravel.eventmanagement.dto.ApiResponse;
 import com.hajjtravel.eventmanagement.dto.BookingRequest;
 import com.hajjtravel.eventmanagement.dto.BookingResponseRequest;
@@ -18,8 +19,13 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 @Service
@@ -79,7 +85,7 @@ public class BookingService {
         booking.setCustomer(customer);
         booking.setEvent(event);
         booking.setProductType(request.getProductType());
-        booking.setNominalDp(request.getNominalDp());
+        applyProductRule(booking, request);
         booking.setAdminFeeStatus("BELUM");
         booking.setStatus("SENT");
         booking.setCustomerResponse("PENDING");
@@ -90,12 +96,54 @@ public class BookingService {
         notification.setCustomerId(customer.getId());
         notification.setTitle("Booking Baru dari Admin");
         notification.setMessage("Anda mendapatkan booking " + request.getProductType() +
-            " dengan DP Rp " + request.getNominalDp() + ". Silakan konfirmasi.");
+            " dengan DP Rp " + booking.getNominalDp() + ". Silakan konfirmasi.");
         notification.setType("BOOKING");
         notificationRepository.save(notification);
 
         log.info("Booking created by admin for customer {} - product {}", customer.getFullName(), request.getProductType());
         return booking;
+    }
+
+    private void applyProductRule(Booking booking, BookingRequest request) {
+        ProductConfig pc = ProductConfig.fromCode(request.getProductType());
+        if (pc == null) {
+            throw new RuntimeException("Produk tidak dikenal: " + request.getProductType());
+        }
+
+        if (pc.isDpRequired() && (request.getNominalDp() == null || request.getNominalDp().compareTo(BigDecimal.ZERO) <= 0)) {
+            throw new RuntimeException(pc.getLabel() + " wajib mengisi nominal DP");
+        }
+
+        BigDecimal dp = request.getNominalDp() != null ? request.getNominalDp() : BigDecimal.ZERO;
+        if (dp.compareTo(BigDecimal.ZERO) < 0) {
+            throw new RuntimeException("Nominal DP tidak boleh negatif");
+        }
+        if (dp.compareTo(pc.getMaxPlafon()) > 0) {
+            throw new RuntimeException("Nominal DP/Dana melebihi plafon maksimal " + formatRupiah(pc.getMaxPlafon()));
+        }
+        booking.setNominalDp(dp);
+
+        BigDecimal plafon = request.getPlafonPembiayaan() != null ? request.getPlafonPembiayaan() : pc.getMaxPlafon();
+        if (plafon.compareTo(pc.getMaxPlafon()) > 0) {
+            throw new RuntimeException("Plafon pembiayaan melebihi maksimal " + formatRupiah(pc.getMaxPlafon()));
+        }
+        if (plafon.compareTo(BigDecimal.ZERO) < 0) {
+            throw new RuntimeException("Plafon pembiayaan tidak boleh negatif");
+        }
+        booking.setPlafonPembiayaan(plafon);
+
+        if (request.getTenorPengajuan() != null) {
+            int tenor = request.getTenorPengajuan();
+            if (tenor < 0) throw new RuntimeException("Tenor tidak boleh negatif");
+            if (tenor > pc.getMaxTenor()) {
+                throw new RuntimeException("Tenor maksimal " + pc.getMaxTenor() + " tahun untuk " + pc.getLabel());
+            }
+            booking.setTenorPengajuan(tenor);
+        }
+    }
+
+    private String formatRupiah(BigDecimal amount) {
+        return "Rp " + String.format("%,.0f", amount).replace(',', '.');
     }
 
     @Transactional
@@ -194,7 +242,30 @@ public class BookingService {
             booking.setProductType(request.getProductType());
         }
         if (request.getNominalDp() != null) {
-            booking.setNominalDp(request.getNominalDp());
+            ProductConfig pc = ProductConfig.fromCode(request.getProductType() != null ? request.getProductType() : booking.getProductType());
+            BigDecimal dp = request.getNominalDp();
+            if (dp.compareTo(BigDecimal.ZERO) < 0) throw new RuntimeException("Nominal DP tidak boleh negatif");
+            if (pc != null && dp.compareTo(pc.getMaxPlafon()) > 0) {
+                throw new RuntimeException("Nominal DP/Dana melebihi plafon maksimal " + formatRupiah(pc.getMaxPlafon()));
+            }
+            booking.setNominalDp(dp);
+        }
+        if (request.getPlafonPembiayaan() != null) {
+            ProductConfig pc = ProductConfig.fromCode(request.getProductType() != null ? request.getProductType() : booking.getProductType());
+            if (pc != null && request.getPlafonPembiayaan().compareTo(pc.getMaxPlafon()) > 0) {
+                throw new RuntimeException("Plafon pembiayaan melebihi maksimal " + formatRupiah(pc.getMaxPlafon()));
+            }
+            if (request.getPlafonPembiayaan().compareTo(BigDecimal.ZERO) < 0) {
+                throw new RuntimeException("Plafon pembiayaan tidak boleh negatif");
+            }
+            booking.setPlafonPembiayaan(request.getPlafonPembiayaan());
+        }
+        if (request.getTenorPengajuan() != null) {
+            ProductConfig pc = ProductConfig.fromCode(request.getProductType() != null ? request.getProductType() : booking.getProductType());
+            if (pc != null && request.getTenorPengajuan() > pc.getMaxTenor()) {
+                throw new RuntimeException("Tenor maksimal " + pc.getMaxTenor() + " tahun untuk " + pc.getLabel());
+            }
+            booking.setTenorPengajuan(request.getTenorPengajuan());
         }
         if (request.getNotes() != null) {
             booking.setNotes(request.getNotes());
@@ -212,6 +283,18 @@ public class BookingService {
             return ApiResponse.error("Customer tidak memiliki nomor HP");
         }
 
+        String phone = customer.getPhone().replaceAll("[^0-9]", "");
+        if (phone.startsWith("0")) {
+            phone = "62" + phone.substring(1);
+        }
+
+        ProductConfig pc = ProductConfig.fromCode(booking.getProductType());
+        String productLabel = pc != null ? pc.getLabel() : booking.getProductType();
+        String message = "Halo " + customer.getFullName()
+            + ", kami dari Hajj Travel menginformasikan booking " + productLabel
+            + " (#" + bookingId + "). Mohon konfirmasi.";
+        String waLink = "https://wa.me/" + phone + "?text=" + URLEncoder.encode(message, StandardCharsets.UTF_8);
+
         Notification notification = new Notification();
         notification.setCustomerId(customer.getId());
         notification.setTitle("Booking Dikirim via WhatsApp");
@@ -219,7 +302,12 @@ public class BookingService {
         notification.setType("BOOKING");
         notificationRepository.save(notification);
 
-        log.info("Booking {} WA notification created for customer {}", bookingId, customer.getFullName());
-        return ApiResponse.ok("Notifikasi WA terkirim", null);
+        Map<String, Object> data = new HashMap<>();
+        data.put("phone", customer.getPhone());
+        data.put("waLink", waLink);
+        data.put("customerName", customer.getFullName());
+
+        log.info("Booking {} WA link generated for customer {}", bookingId, customer.getFullName());
+        return ApiResponse.ok("Link WhatsApp siap dibuka", data);
     }
 }

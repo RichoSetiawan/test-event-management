@@ -7,6 +7,8 @@ public class BookingRequest {
     private Long eventId;
     private String productType;
     private BigDecimal nominalDp;
+    private BigDecimal plafonPembiayaan;
+    private Integer tenorPengajuan;
     private String notes;
 
     public BookingRequest() {}
@@ -19,6 +21,10 @@ public class BookingRequest {
     public void setProductType(String productType) { this.productType = productType; }
     public BigDecimal getNominalDp() { return nominalDp; }
     public void setNominalDp(BigDecimal nominalDp) { this.nominalDp = nominalDp; }
+    public BigDecimal getPlafonPembiayaan() { return plafonPembiayaan; }
+    public void setPlafonPembiayaan(BigDecimal plafonPembiayaan) { this.plafonPembiayaan = plafonPembiayaan; }
+    public Integer getTenorPengajuan() { return tenorPengajuan; }
+    public void setTenorPengajuan(Integer tenorPengajuan) { this.tenorPengajuan = tenorPengajuan; }
     public String getNotes() { return notes; }
     public void setNotes(String notes) { this.notes = notes; }
 }

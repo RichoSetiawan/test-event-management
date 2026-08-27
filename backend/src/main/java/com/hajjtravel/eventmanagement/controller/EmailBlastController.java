@@ -31,7 +31,7 @@ public class EmailBlastController {
                 syaoId = (Long) principal;
             }
 
-            emailBlastService.processBlast(eventId, syaoId, request.getEntries());
+            emailBlastService.processBlast(eventId, syaoId, request);
             return ResponseEntity.ok(ApiResponse.ok("Email blast processing started for " + request.getEntries().size() + " recipients", null));
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));

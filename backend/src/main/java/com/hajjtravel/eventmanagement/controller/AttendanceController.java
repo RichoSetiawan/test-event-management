@@ -39,6 +39,22 @@ public class AttendanceController {
         return ResponseEntity.ok(ApiResponse.ok("Check complete", Map.of("exists", exists)));
     }
 
+    @GetMapping("/customer/{customerId}")
+    public ResponseEntity<ApiResponse> getAttendanceByCustomer(@PathVariable Long customerId) {
+        List<Attendance> records = attendanceRepository.findByCustomerId(customerId);
+        List<Long> eventIds = records.stream().map(Attendance::getEventId).toList();
+        return ResponseEntity.ok(ApiResponse.ok("Customer attendance retrieved", Map.of(
+            "eventIds", eventIds,
+            "records", records
+        )));
+    }
+
+    @GetMapping("/customer/{customerId}/event/{eventId}/present")
+    public ResponseEntity<ApiResponse> isCustomerPresent(@PathVariable Long customerId, @PathVariable Long eventId) {
+        boolean present = attendanceRepository.existsByEventIdAndCustomerId(eventId, customerId);
+        return ResponseEntity.ok(ApiResponse.ok("Check complete", Map.of("present", present)));
+    }
+
     @PostMapping("/manual")
     public ResponseEntity<ApiResponse> manualScan(@RequestBody QRScanRequest request) {
         Map<String, Object> result = redisScanService.processScan(request, "MANUAL_TOKEN");

@@ -96,6 +96,9 @@ export const api = {
   scanQR: (data: any) => fetchAPI("/api/qr/scan", { method: "POST", body: JSON.stringify(data) }),
 
   getAttendanceByEvent: (eventId: number) => fetchAPI(`/api/attendance/event/${eventId}`),
+  getCustomerAttendance: (customerId: number) => fetchAPI(`/api/attendance/customer/${customerId}`),
+  isCustomerPresent: (customerId: number, eventId: number) =>
+    fetchAPI(`/api/attendance/customer/${customerId}/event/${eventId}/present`),
   manualScanQR: (data: any) => fetchAPI("/api/attendance/manual", { method: "POST", body: JSON.stringify(data) }),
 
   getNotifications: (customerId: number) => fetchAPI(`/api/notifications/${customerId}`),
@@ -110,8 +113,8 @@ export const api = {
   acceptNotification: (id: number) =>
     fetchAPI(`/api/notifications/${id}/accept`, { method: "POST" }),
 
-  sendEmailBlast: (eventId: number, entries: any[]) =>
-    fetchAPI(`/api/blast/${eventId}/send`, { method: "POST", body: JSON.stringify({ entries }) }),
+  sendEmailBlast: (eventId: number, entries: any[], city?: string) =>
+    fetchAPI(`/api/blast/${eventId}/send`, { method: "POST", body: JSON.stringify({ entries, city }) }),
   getBlastStats: (eventId: number) => fetchAPI(`/api/blast/${eventId}/stats`),
   getBlastLogs: (eventId: number) => fetchAPI(`/api/blast/${eventId}/logs`),
 

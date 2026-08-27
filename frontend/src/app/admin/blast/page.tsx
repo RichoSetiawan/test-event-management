@@ -4,6 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useAuth } from "@/lib/auth";
 import { api } from "@/lib/api";
+import { TargetCitySelect } from "@/components/CitySelect";
 import {
   ArrowLeft, Mail, Upload, Plus, Trash2, Send, ChevronDown,
   CheckCircle, XCircle, Clock, AlertTriangle, BarChart3, FileText,
@@ -13,6 +14,8 @@ import {
 interface BlastEntry {
   name: string;
   email: string;
+  phone?: string;
+  city?: string;
 }
 
 export default function BlastPage() {
@@ -22,6 +25,9 @@ export default function BlastPage() {
   const [contacts, setContacts] = useState<BlastEntry[]>([]);
   const [manualName, setManualName] = useState("");
   const [manualEmail, setManualEmail] = useState("");
+  const [manualPhone, setManualPhone] = useState("");
+  const [manualCity, setManualCity] = useState("");
+  const [defaultCity, setDefaultCity] = useState("");
   const [sending, setSending] = useState(false);
   const [blastStats, setBlastStats] = useState<any>(null);
   const [blastLogs, setBlastLogs] = useState<any[]>([]);
@@ -65,9 +71,16 @@ export default function BlastPage() {
   function handleAddManual() {
     if (!manualName.trim() || !manualEmail.trim()) return;
     if (!manualEmail.includes("@")) return;
-    setContacts((prev) => [...prev, { name: manualName.trim(), email: manualEmail.trim() }]);
+    setContacts((prev) => [...prev, {
+      name: manualName.trim(),
+      email: manualEmail.trim(),
+      phone: manualPhone.trim() || undefined,
+      city: manualCity.trim() || defaultCity || undefined,
+    }]);
     setManualName("");
     setManualEmail("");
+    setManualPhone("");
+    setManualCity("");
   }
 
   function handleRemoveContact(idx: number) {
@@ -86,7 +99,12 @@ export default function BlastPage() {
         if (i === 0 && (line.toLowerCase().includes("name") || line.toLowerCase().includes("email"))) continue;
         const parts = line.split(",").map((p) => p.trim().replace(/^"|"$/g, ""));
         if (parts.length >= 2 && parts[1].includes("@")) {
-          parsed.push({ name: parts[0], email: parts[1] });
+          parsed.push({
+            name: parts[0],
+            email: parts[1],
+            phone: parts.length >= 3 ? parts[2] || undefined : undefined,
+            city: parts.length >= 4 ? parts[3] || defaultCity || undefined : (defaultCity || undefined),
+          });
         }
       }
       setContacts((prev) => [...prev, ...parsed]);
@@ -111,8 +129,8 @@ export default function BlastPage() {
     setSending(true);
     setSendResult(null);
     try {
-      const entries = contacts.map((c) => ({ name: c.name, email: c.email }));
-      const res = await api.sendEmailBlast(Number(selectedEventId), entries);
+      const entries = contacts.map((c) => ({ name: c.name, email: c.email, phone: c.phone, city: c.city }));
+      const res = await api.sendEmailBlast(Number(selectedEventId), entries, defaultCity || undefined);
       setSendResult(res);
       if (res.success) {
         setContacts([]);
@@ -203,6 +221,10 @@ export default function BlastPage() {
                   {/* Manual Entry */}
                   {uploadMode === "manual" && (
                     <div className="space-y-3">
+                      <div>
+                        <label className="block text-xs font-semibold text-gray-500 mb-1">Kota default (untuk kontak tanpa kota)</label>
+                        <TargetCitySelect value={defaultCity} onChange={(c) => setDefaultCity(c)} />
+                      </div>
                       <div className="flex gap-2">
                         <input
                           type="text"
@@ -217,6 +239,24 @@ export default function BlastPage() {
                           value={manualEmail}
                           onChange={(e) => setManualEmail(e.target.value)}
                           placeholder="Email"
+                          className="flex-1 border-2 rounded-xl px-4 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
+                          onKeyDown={(e) => e.key === "Enter" && handleAddManual()}
+                        />
+                      </div>
+                      <div className="flex gap-2">
+                        <input
+                          type="text"
+                          value={manualPhone}
+                          onChange={(e) => setManualPhone(e.target.value)}
+                          placeholder="Nomor HP (opsional)"
+                          className="flex-1 border-2 rounded-xl px-4 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
+                          onKeyDown={(e) => e.key === "Enter" && handleAddManual()}
+                        />
+                        <input
+                          type="text"
+                          value={manualCity}
+                          onChange={(e) => setManualCity(e.target.value)}
+                          placeholder={`Kota (opsional)${defaultCity ? ` · default ${defaultCity}` : ""}`}
                           className="flex-1 border-2 rounded-xl px-4 py-2.5 text-sm focus:border-emerald-500 focus:outline-none"
                           onKeyDown={(e) => e.key === "Enter" && handleAddManual()}
                         />
@@ -242,7 +282,7 @@ export default function BlastPage() {
                     >
                       <Upload className="w-10 h-10 text-gray-400 mx-auto mb-2" />
                       <p className="text-sm text-gray-600 font-medium">Drag & drop CSV file atau klik untuk upload</p>
-                      <p className="text-xs text-gray-400 mt-1">Format: name, email (satu baris per kontak)</p>
+                      <p className="text-xs text-gray-400 mt-1">Format: name, email, phone, city (satu baris per kontak)</p>
                       <input
                         ref={fileInputRef}
                         type="file"
@@ -396,6 +436,7 @@ export default function BlastPage() {
                           <tr className="text-left text-gray-500 border-b">
                             <th className="pb-2 font-medium">Recipient</th>
                             <th className="pb-2 font-medium">Email</th>
+                            <th className="pb-2 font-medium">Kota</th>
                             <th className="pb-2 font-medium text-center">Status</th>
                             <th className="pb-2 font-medium text-right">Time</th>
                           </tr>
@@ -405,6 +446,7 @@ export default function BlastPage() {
                             <tr key={idx} className="border-b last:border-0">
                               <td className="py-3 font-medium text-gray-800">{log.name || log.recipientName || "-"}</td>
                               <td className="py-3 text-gray-600">{log.email || log.recipientEmail || "-"}</td>
+                              <td className="py-3 text-gray-500">{log.city || "-"}</td>
                               <td className="py-3 text-center">
                                 <StatusBadge status={log.status} />
                               </td>

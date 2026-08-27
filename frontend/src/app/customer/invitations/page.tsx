@@ -4,10 +4,21 @@ import { useEffect, useState } from "react";
 import { QRCodeCanvas } from "qrcode.react";
 import { useAuth } from "@/lib/auth";
 import { api } from "@/lib/api";
+import { MapPin, CalendarDays, MessageSquareText, CheckCheck, X } from "lucide-react";
+
+interface EventInfo {
+  id: number;
+  title: string;
+  eventDate: string;
+  location: string;
+  targetCity: string;
+  description?: string;
+  image?: string;
+}
 
 interface Invitation {
   id: number;
-  event: { id: number; title: string; eventDate: string; location: string; targetCity: string };
+  event: EventInfo;
   customer: { id: number; fullName: string; email: string };
   status: string;
   qrToken?: string;
@@ -15,144 +26,207 @@ interface Invitation {
   respondedAt?: string;
 }
 
-const statusConfig: Record<string, { label: string; className: string; icon: string }> = {
-  PENDING: { label: "Menunggu", className: "bg-yellow-100 text-yellow-800", icon: "⏳" },
-  ACCEPTED: { label: "Diterima", className: "bg-emerald-100 text-emerald-800", icon: "✅" },
-  CANCELLED: { label: "Dibatalkan", className: "bg-red-100 text-red-800", icon: "❌" },
-  HOLD: { label: "Ditunda", className: "bg-orange-100 text-orange-800", icon: "⏸️" },
+const statusConfig: Record<string, { label: string; className: string }> = {
+  PENDING: { label: "Menunggu Konfirmasi", className: "bg-amber-100 text-amber-800" },
+  ACCEPTED: { label: "Diterima", className: "bg-emerald-100 text-emerald-800" },
+  CANCELLED: { label: "Dibatalkan", className: "bg-red-100 text-red-800" },
+  HOLD: { label: "Ditunda", className: "bg-orange-100 text-orange-800" },
 };
 
 export default function CustomerInvitationsPage() {
   const { user } = useAuth();
   const [invitations, setInvitations] = useState<Invitation[]>([]);
+  const [attendedEventIds, setAttendedEventIds] = useState<Set<number>>(new Set());
   const [loading, setLoading] = useState(true);
-  const [actionModal, setActionModal] = useState<{ invitation: Invitation; action: string } | null>(null);
-  const [submitting, setSubmitting] = useState(false);
+  const [qrInvitation, setQrInvitation] = useState<Invitation | null>(null);
+  const [submittingId, setSubmittingId] = useState<number | null>(null);
 
   useEffect(() => {
-    if (user?.id) {
-      api.getInvitationsByCustomer(user.id).then((res) => {
-        if (res.success) setInvitations(res.data || []);
-        setLoading(false);
-      });
-    }
+    if (!user?.id) return;
+    Promise.all([api.getInvitationsByCustomer(user.id), api.getCustomerAttendance(user.id)])
+      .then(([invRes, attRes]) => {
+        if (invRes.success) setInvitations(invRes.data || []);
+        const attSet = new Set<number>((attRes.data?.eventIds as number[]) || []);
+        setAttendedEventIds(attSet);
+      })
+      .catch(console.error)
+      .finally(() => setLoading(false));
   }, [user?.id]);
 
-  async function handleAction() {
-    if (!actionModal) return;
-    setSubmitting(true);
-    try {
-      const res = await api.respondToInvitation(actionModal.invitation.id, actionModal.action);
-      if (res.success) {
-        setInvitations((prev) =>
-          prev.map((inv) =>
-            inv.id === actionModal.invitation.id
-              ? { ...inv, status: actionModal.action === "accept" ? "ACCEPTED" : "CANCELLED", qrToken: res.data?.qrToken }
-              : inv
-          )
-        );
+  const attendedIds = attendedEventIds;
+
+  async function handleOpenQr(inv: Invitation) {
+    if (attendedIds.has(inv.event.id)) return;
+    if (inv.status === "PENDING") {
+      setSubmittingId(inv.id);
+      try {
+        const res = await api.respondToInvitation(inv.id, "accept");
+        if (res.success) {
+          const updated = { ...inv, status: "ACCEPTED", qrToken: res.data?.qrToken || inv.qrToken };
+          setInvitations((prev) => prev.map((i) => (i.id === inv.id ? updated : i)));
+          setQrInvitation(updated);
+        }
+      } catch (e) {
+        console.error(e);
+        alert("Gagal menerima undangan");
+      } finally {
+        setSubmittingId(null);
       }
-    } catch (e) { console.error(e); }
-    setSubmitting(false);
-    setActionModal(null);
+    } else {
+      setQrInvitation(inv);
+    }
   }
 
   if (loading) {
     return (
-      <div className="p-6 space-y-4">
-        {[1, 2].map((i) => <div key={i} className="h-40 bg-gray-100 rounded-xl animate-pulse" />)}
+      <div className="p-6 grid grid-cols-1 md:grid-cols-2 gap-4">
+        {[1, 2, 3, 4].map((i) => <div key={i} className="h-72 bg-gray-100 rounded-2xl animate-pulse" />)}
       </div>
     );
   }
 
   return (
-    <div className="p-4 md:p-6 max-w-4xl mx-auto space-y-6">
-      <h1 className="text-2xl font-bold text-gray-800">Undangan Saya</h1>
+    <div className="p-4 md:p-6 max-w-6xl mx-auto space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold text-gray-800">Undangan Saya</h1>
+        <p className="text-sm text-gray-500">Kelola undangan event dan lihat QR kehadiran Anda</p>
+      </div>
 
       {invitations.length === 0 ? (
-        <div className="text-center py-16 text-gray-400">
-          <p className="text-4xl mb-3">📨</p>
-          <p className="text-lg">Belum ada undangan</p>
+        <div className="text-center py-20 text-gray-400">
+          <MessageSquareText className="w-16 h-16 mx-auto mb-3 text-gray-300" />
+          <p className="text-lg font-medium">Belum ada undangan event untuk Anda</p>
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
           {invitations.map((inv) => {
             const st = statusConfig[inv.status] || statusConfig.PENDING;
+            const attended = attendedIds.has(inv.event.id);
+            const eventImage = inv.event.image ? `data:image/png;base64,${inv.event.image}` : null;
+            const canShowQr = !attended && inv.status !== "CANCELLED" && inv.status !== "HOLD";
+
             return (
-              <div key={inv.id} className="bg-white rounded-xl border border-gray-200 p-5 space-y-3">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <h3 className="font-bold text-gray-800 text-lg">{inv.event.title}</h3>
-                    <p className="text-sm text-gray-500">{inv.event.location}</p>
-                    <p className="text-sm text-gray-400">{new Date(inv.event.eventDate).toLocaleDateString("id-ID", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}</p>
+              <div
+                key={inv.id}
+                className="bg-white rounded-2xl overflow-hidden shadow-sm border border-gray-100 hover:shadow-lg transition-shadow flex flex-col"
+              >
+                <div className="relative h-44 bg-gradient-to-br from-emerald-100 to-green-200">
+                  {eventImage ? (
+                    <img src={eventImage} alt={inv.event.title} className="w-full h-full object-cover" />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center">
+                      <CalendarDays className="w-12 h-12 text-emerald-400" />
+                    </div>
+                  )}
+                  <div className="absolute top-3 right-3">
+                    <span className={`px-3 py-1 rounded-full text-xs font-semibold shadow ${st.className}`}>
+                      {attended ? "Sudah Hadir" : st.label}
+                    </span>
                   </div>
-                  <span className={`px-3 py-1 rounded-full text-xs font-medium flex items-center gap-1 ${st.className}`}>
-                    {st.icon} {st.label}
-                  </span>
                 </div>
 
-                {inv.status === "ACCEPTED" && inv.qrToken && (
-                  <div className="bg-emerald-50 rounded-xl p-4 text-center">
-                    <p className="text-sm text-emerald-600 font-medium mb-2">QR Code Kehadiran Anda:</p>
-                    <div className="inline-block bg-white p-3 rounded-xl border border-emerald-200">
-                      <QRCodeCanvas value={inv.qrToken} size={180} level="M" />
-                    </div>
-                    <p className="font-mono text-xs font-bold text-emerald-800 bg-white px-4 py-2 rounded-lg border border-emerald-200 select-all mt-3">{inv.qrToken}</p>
-                    <p className="text-xs text-emerald-500 mt-2">Tunjukkan QR ini ke SYAO/admin saat check-in di event</p>
+                <div className="p-5 flex flex-col flex-1">
+                  <h3 className="font-bold text-gray-800 text-lg leading-snug">{inv.event.title}</h3>
+                  <div className="mt-3 space-y-1.5 text-sm text-gray-500">
+                    <p className="flex items-center gap-2">
+                      <MapPin className="w-4 h-4 text-emerald-500 flex-shrink-0" />
+                      {inv.event.location || "-"}
+                    </p>
+                    <p className="flex items-center gap-2">
+                      <CalendarDays className="w-4 h-4 text-emerald-500 flex-shrink-0" />
+                      {new Date(inv.event.eventDate).toLocaleDateString("id-ID", {
+                        weekday: "long", year: "numeric", month: "long", day: "numeric",
+                      })}
+                    </p>
+                    {inv.event.description && (
+                      <p className="line-clamp-2 text-gray-400 text-xs mt-2">{inv.event.description}</p>
+                    )}
                   </div>
-                )}
 
-                {inv.status === "PENDING" && (
-                  <div className="flex gap-3 pt-2">
-                    <button
-                      onClick={() => setActionModal({ invitation: inv, action: "accept" })}
-                      className="flex-1 bg-emerald-500 text-white py-2.5 rounded-xl font-medium hover:bg-emerald-600 transition"
-                    >
-                      ✅ Terima
-                    </button>
-                    <button
-                      onClick={() => setActionModal({ invitation: inv, action: "cancel" })}
-                      className="flex-1 bg-red-50 text-red-600 py-2.5 rounded-xl font-medium border border-red-200 hover:bg-red-100 transition"
-                    >
-                      ❌ Tolak
-                    </button>
+                  <div className="mt-4 pt-4 border-t border-gray-100 flex-1 flex items-end">
+                    {attended ? (
+                      <div className="w-full flex items-center justify-center gap-2 bg-green-50 text-green-700 py-3 rounded-xl font-medium">
+                        <CheckCheck className="w-5 h-5" /> Anda telah hadir di event ini
+                      </div>
+                    ) : canShowQr ? (
+                      <button
+                        onClick={() => handleOpenQr(inv)}
+                        disabled={submittingId === inv.id}
+                        className="w-full flex items-center justify-center gap-2 bg-emerald-600 text-white py-3 rounded-xl font-semibold hover:bg-emerald-700 transition-colors disabled:opacity-50"
+                      >
+                        {inv.status === "PENDING" ? "Terima & Lihat QR" : "Lihat QR Kehadiran"}
+                      </button>
+                    ) : (
+                      <div className="w-full text-center text-sm text-gray-400 py-3">
+                        {inv.status === "CANCELLED" ? "Undangan dibatalkan" : inv.status === "HOLD" ? "Undangan ditunda" : "—"}
+                      </div>
+                    )}
                   </div>
-                )}
+                </div>
               </div>
             );
           })}
         </div>
       )}
 
-      {actionModal && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl p-6 w-full max-w-sm text-center space-y-4">
-            <p className="text-3xl">{actionModal.action === "accept" ? "✅" : "❌"}</p>
-            <h3 className="font-bold text-lg text-gray-800">
-              {actionModal.action === "accept" ? "Terima Undangan?" : "Tolak Undangan?"}
-            </h3>
-            <p className="text-sm text-gray-500">
-              {actionModal.action === "accept"
-                ? "Anda akan menerima QR token untuk check-in di event."
-                : "Anda tidak akan hadir di event ini."}
-            </p>
-            <div className="flex gap-3">
-              <button onClick={() => setActionModal(null)} className="flex-1 py-2 border border-gray-200 rounded-xl text-gray-600 hover:bg-gray-50">
-                Batal
-              </button>
-              <button
-                onClick={handleAction}
-                disabled={submitting}
-                className={`flex-1 py-2 rounded-xl text-white font-medium ${
-                  actionModal.action === "accept" ? "bg-emerald-500 hover:bg-emerald-600" : "bg-red-500 hover:bg-red-600"
-                } disabled:opacity-50`}
-              >
-                {submitting ? "..." : "Konfirmasi"}
-              </button>
-            </div>
-          </div>
-        </div>
+      {qrInvitation && (
+        <QrModal invitation={qrInvitation} onClose={() => setQrInvitation(null)} />
       )}
+    </div>
+  );
+}
+
+function QrModal({ invitation, onClose }: { invitation: Invitation; onClose: () => void }) {
+  const [regenning, setRegenning] = useState(false);
+  const [token, setToken] = useState<string | null>(invitation.qrToken || null);
+
+  async function handleRegenerate() {
+    setRegenning(true);
+    try {
+      const res = await api.generateQR(invitation.event.id, invitation.customer.id);
+      if (res.success) setToken(res.data?.token || null);
+    } catch (e) {
+      alert("Gagal membuat QR baru");
+    } finally {
+      setRegenning(false);
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4" onClick={onClose}>
+      <div
+        className="bg-white rounded-2xl p-6 w-full max-w-sm text-center space-y-4 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between">
+          <h3 className="font-bold text-lg text-gray-800">QR Kehadiran</h3>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-600"><X className="w-5 h-5" /></button>
+        </div>
+        <p className="text-sm text-gray-600 font-medium">{invitation.event.title}</p>
+
+        <div className="bg-white p-4 rounded-2xl border-2 border-emerald-200 inline-block">
+          {token ? (
+            <QRCodeCanvas value={token} size={220} level="M" />
+          ) : (
+            <div className="w-[220px] h-[220px] flex items-center justify-center text-gray-300">QR tidak tersedia</div>
+          )}
+        </div>
+
+        <p className="text-xs text-red-500 bg-red-50 border border-red-100 rounded-lg px-3 py-2">
+          ⚠ QR ini hanya dapat digunakan SATU KALI. Setelah di-scan untuk check-in, token tidak dapat dipakai lagi.
+        </p>
+
+        <button
+          onClick={handleRegenerate}
+          disabled={regenning}
+          className="w-full bg-emerald-600 text-white py-3 rounded-xl font-semibold hover:bg-emerald-700 transition-colors disabled:opacity-50"
+        >
+          {regenning ? "Membuat..." : "Buat QR Baru"}
+        </button>
+        <button onClick={onClose} className="w-full py-2.5 rounded-xl bg-gray-100 text-gray-600 hover:bg-gray-200 font-medium transition-colors">
+          Tutup
+        </button>
+      </div>
     </div>
   );
 }

@@ -11,6 +11,8 @@ public interface AttendanceRepository extends JpaRepository<Attendance, Long> {
 
     List<Attendance> findByEventIdOrderByScannedAtDesc(Long eventId);
 
+    List<Attendance> findByCustomerId(Long customerId);
+
     Optional<Attendance> findByEventIdAndCustomerId(Long eventId, Long customerId);
 
     boolean existsByEventIdAndCustomerId(Long eventId, Long customerId);

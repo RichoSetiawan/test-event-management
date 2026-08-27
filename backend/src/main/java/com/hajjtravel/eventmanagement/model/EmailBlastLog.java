@@ -23,6 +23,12 @@ public class EmailBlastLog {
     @Column(name = "recipient_email", nullable = false)
     private String recipientEmail;
 
+    @Column(name = "city", length = 100)
+    private String city;
+
+    @Column(name = "qr_token", length = 512)
+    private String qrToken;
+
     @Column(nullable = false)
     private String status = "PENDING";
 
@@ -50,6 +56,10 @@ public class EmailBlastLog {
     public void setRecipientName(String recipientName) { this.recipientName = recipientName; }
     public String getRecipientEmail() { return recipientEmail; }
     public void setRecipientEmail(String recipientEmail) { this.recipientEmail = recipientEmail; }
+    public String getCity() { return city; }
+    public void setCity(String city) { this.city = city; }
+    public String getQrToken() { return qrToken; }
+    public void setQrToken(String qrToken) { this.qrToken = qrToken; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
     public String getErrorMessage() { return errorMessage; }
